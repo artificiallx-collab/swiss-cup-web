@@ -631,6 +631,9 @@ html.dark .dark\:hover\:text-white:hover { color: #ffffff; }
 
         /* ==================== A4 紙本對戰單列印專用樣式 ==================== */
         #printSlipsArea { display: none; }
+        #staleTabBanner, #undoStepBar { display: none; }
+        #staleTabBanner.is-visible, #undoStepBar.is-visible { display: flex; }
+        #staleTabBanner { z-index: 70; }
         @media print {
             @page { size: A4 portrait; margin: 8mm; }
             html, body {
@@ -647,6 +650,8 @@ html.dark .dark\:hover\:text-white:hover { color: #ffffff; }
             #appMain,
             #projectorOverlay,
             #toastContainer,
+            #staleTabBanner,
+            #undoStepBar,
             .modal-backdrop,
             .no-print {
                 display: none !important;
@@ -790,6 +795,11 @@ html.dark .dark\:hover\:text-white:hover { color: #ffffff; }
                 bottom: 14px !important;
                 max-width: none !important;
             }
+            #staleTabBanner,
+            #undoStepBar {
+                padding-left: 12px !important;
+                padding-right: 12px !important;
+            }
             .overflow-x-auto { -webkit-overflow-scrolling: touch; }
             #pairingsContainer thead { display: none; }
             #pairingsContainer table,
@@ -832,6 +842,14 @@ html.dark .dark\:hover\:text-white:hover { color: #ffffff; }
     </style>
 </head>
 <body class="bg-slate-100 dark:bg-slate-950 text-slate-900 dark:text-slate-100 min-h-screen flex flex-col transition-colors duration-200">
+    <div id="staleTabBanner" class="no-print sticky top-0 flex-wrap items-center justify-between gap-3 px-4 py-3 bg-amber-500 text-slate-950 shadow-md">
+        <div class="text-sm font-extrabold leading-snug">資料已在其他分頁更新，請重新整理</div>
+        <button type="button" onclick="location.reload()" class="px-3 py-1.5 rounded-lg bg-slate-950 text-white text-xs font-extrabold cursor-pointer shrink-0">重新整理</button>
+    </div>
+    <div id="undoStepBar" class="no-print flex-wrap items-center justify-between gap-3 px-4 py-2.5 bg-indigo-50 border-b border-indigo-200">
+        <div id="undoStepBarText" class="text-xs sm:text-sm font-bold text-indigo-900 leading-snug">可復原上一步破壞性操作</div>
+        <button id="btnUndoLastStep" type="button" onclick="restoreLastUndoStep()" class="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-extrabold cursor-pointer shrink-0">復原上一步</button>
+    </div>
 
     <!-- 隱藏的 JSON 還原檔案選擇器 -->
     <input type="file" id="restoreJsonFileInput" accept=".json,application/json" onchange="handleRestoreJSONFile(event)" class="hidden">
@@ -886,6 +904,11 @@ html.dark .dark\:hover\:text-white:hover { color: #ffffff; }
                                 class="w-full text-left px-3 py-2 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 text-sm font-bold flex items-center gap-2.5 cursor-pointer transition">
                                 <span>🕒</span>
                                 <span>開啟時光機（快照復原）</span>
+                            </button>
+                            <button id="menuUndoLastStep" type="button" onclick="closeAllDropdowns(); restoreLastUndoStep()"
+                                class="w-full text-left px-3 py-2 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 text-sm font-bold flex items-center gap-2.5 cursor-pointer transition opacity-50 cursor-not-allowed" disabled>
+                                <span>↩️</span>
+                                <span>復原上一步</span>
                             </button>
                             <button type="button" onclick="closeAllDropdowns(); exportBackupJSON()"
                                 class="w-full text-left px-3 py-2 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 text-sm font-bold flex items-center gap-2.5 cursor-pointer transition">
@@ -1104,6 +1127,13 @@ html.dark .dark\:hover\:text-white:hover { color: #ffffff; }
                     </label>
                     <div id="scoringRuleNoticeText" class="text-xs text-slate-600 dark:text-slate-300"></div>
                 </div>
+                <div class="mt-3 pt-3 border-t border-slate-100 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2">
+                    <p class="text-[11px] text-slate-400 dark:text-slate-500 leading-relaxed">測試功能僅供內部演練，正式比賽請勿使用。</p>
+                    <button id="btnFill256" type="button" onclick="generate256TestPlayers()"
+                        class="px-2.5 py-1 rounded-lg bg-transparent hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-400 dark:text-slate-500 hover:text-slate-600 dark:hover:text-slate-300 text-[11px] font-bold border border-slate-200 dark:border-slate-700 transition cursor-pointer">
+                        測試用：填入 256 人
+                    </button>
+                </div>
             </div>
 
             <!-- 整合式選手新增卡片（子分頁切換：單筆新增 / 批次匯入 Excel & CSV） -->
@@ -1121,12 +1151,8 @@ html.dark .dark\:hover\:text-white:hover { color: #ffffff; }
                         </button>
                     </div>
 
-                    <!-- 次要測試與清理操作（低干擾風格） -->
+                    <!-- 次要清理操作（低干擾風格） -->
                     <div class="flex flex-wrap items-center gap-2">
-                        <button id="btnFill256" type="button" onclick="generate256TestPlayers()"
-                            class="px-3 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 text-xs font-bold border border-slate-200 dark:border-slate-700 transition cursor-pointer">
-                            🧪 測試用：填入 256 人
-                        </button>
                         <button id="btnClearPlayers" type="button" onclick="openClearPlayersModal()"
                             class="px-3 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-rose-50 dark:hover:bg-rose-950/40 text-slate-600 dark:text-slate-300 hover:text-rose-600 dark:hover:text-rose-400 text-xs font-bold border border-slate-200 dark:border-slate-700 transition cursor-pointer">
                             清空名單
@@ -1768,8 +1794,10 @@ html.dark .dark\:hover\:text-white:hover { color: #ffffff; }
          */
 
         const STORAGE_KEY = 'swiss_tournament_manager_v1_state';
+        const UNDO_STORAGE_KEY = 'swiss_tournament_manager_v1_undo';
         const THEME_KEY = 'swiss_tournament_manager_theme';
         const GUIDE_DISMISSED_KEY = 'swiss_tournament_manager_guide_dismissed';
+        const STALE_TAB_MESSAGE = '資料已在其他分頁更新，請重新整理';
         const SYNC_CHANNEL_NAME = 'swiss_tournament_sync_v106';
         const IDB_NAME = 'SwissTournamentDB_v105'; // 沿用資料庫名稱，無縫繼承 v1.05 既有快照與 fileHandle
         const IDB_VERSION = 1;
@@ -1791,6 +1819,10 @@ html.dark .dark\:hover\:text-white:hover { color: #ffffff; }
         let syncChannel = null;
         let projectorWin = null;
         let lastAppliedRevision = -1;
+        let tabStateIsStale = false;
+        let lastStaleToastAt = 0;
+        let lastUndoBackup = null;
+        let pendingIdbCurrentWrite = Promise.resolve(true);
         try {
             if (typeof BroadcastChannel !== 'undefined') {
                 syncChannel = new BroadcastChannel(SYNC_CHANNEL_NAME);
@@ -2629,8 +2661,143 @@ html.dark .dark\:hover\:text-white:hover { color: #ffffff; }
 
         // ==================== 狀態儲存與開機自動修復 ====================
 
-        function saveState(options = {}) {
+        function peekPersistedMeta() {
+            try {
+                const raw = localStorage.getItem(STORAGE_KEY);
+                if (!raw) return null;
+                const parsed = JSON.parse(raw);
+                return parsed && parsed.meta ? parsed.meta : null;
+            } catch {
+                return null;
+            }
+        }
+
+        function detectExternalStorageUpdate() {
+            if (isStandaloneProjector || lastAppliedRevision < 0) return false;
+            const meta = peekPersistedMeta();
+            if (!meta) return false;
+            const storedRev = Number(meta.revision) || 0;
+            if (storedRev > lastAppliedRevision) return true;
+            if (storedRev === lastAppliedRevision && meta.checksum && lastSavedChecksum && meta.checksum !== lastSavedChecksum) return true;
+            return false;
+        }
+
+        function showStaleTabBanner() {
+            const banner = document.getElementById('staleTabBanner');
+            if (banner) banner.classList.add('is-visible');
+        }
+
+        function markTabStale() {
             if (isStandaloneProjector) return;
+            tabStateIsStale = true;
+            showStaleTabBanner();
+            const now = Date.now();
+            if (now - lastStaleToastAt > 4000) {
+                lastStaleToastAt = now;
+                showToast(STALE_TAB_MESSAGE, 'warning', 5200);
+            }
+        }
+
+        function reloadPersistedStateForStaleTab() {
+            try {
+                const raw = localStorage.getItem(STORAGE_KEY);
+                if (!raw) return;
+                const check = validateAndPickCandidate(JSON.parse(raw), 'localStorage');
+                if (check && !check.corrupt) {
+                    state = check.state;
+                    lastSavedChecksum = state.meta.checksum;
+                    lastAppliedRevision = state.meta.revision;
+                    syncAllUI({ renderAllTabs: true });
+                }
+            } catch {}
+        }
+
+        function ensureTabCanWrite() {
+            if (isStandaloneProjector) return false;
+            if (tabStateIsStale || detectExternalStorageUpdate()) {
+                markTabStale();
+                reloadPersistedStateForStaleTab();
+                return false;
+            }
+            return true;
+        }
+
+        function renderUndoControls() {
+            const bar = document.getElementById('undoStepBar');
+            const textEl = document.getElementById('undoStepBarText');
+            const menuBtn = document.getElementById('menuUndoLastStep');
+            const hasUndo = Boolean(lastUndoBackup && lastUndoBackup.state);
+            if (bar) bar.classList.toggle('is-visible', hasUndo);
+            if (textEl) {
+                textEl.textContent = hasUndo
+                    ? `可復原上一步：${lastUndoBackup.label || '破壞性操作'}`
+                    : '可復原上一步破壞性操作';
+            }
+            if (menuBtn) {
+                menuBtn.disabled = !hasUndo;
+                menuBtn.classList.toggle('opacity-50', !hasUndo);
+                menuBtn.classList.toggle('cursor-not-allowed', !hasUndo);
+            }
+        }
+
+        function captureUndoBackup(label) {
+            lastUndoBackup = {
+                label: String(label || '破壞性操作'),
+                savedAt: new Date().toISOString(),
+                state: deepClone(state)
+            };
+            try { sessionStorage.setItem(UNDO_STORAGE_KEY, JSON.stringify(lastUndoBackup)); } catch {}
+            renderUndoControls();
+        }
+
+        function clearUndoBackup() {
+            lastUndoBackup = null;
+            try { sessionStorage.removeItem(UNDO_STORAGE_KEY); } catch {}
+            renderUndoControls();
+        }
+
+        function loadUndoBackupFromSession() {
+            try {
+                const raw = sessionStorage.getItem(UNDO_STORAGE_KEY);
+                if (!raw) { renderUndoControls(); return; }
+                const parsed = JSON.parse(raw);
+                if (parsed && parsed.state) lastUndoBackup = parsed;
+            } catch {
+                lastUndoBackup = null;
+            }
+            renderUndoControls();
+        }
+
+        function restoreLastUndoStep() {
+            if (!lastUndoBackup || !lastUndoBackup.state) {
+                showToast('目前沒有可復原的上一步', 'info');
+                return;
+            }
+            if (!ensureTabCanWrite()) return;
+            const restored = normalizeParsedState(lastUndoBackup.state);
+            if (restored.error) {
+                showToast(`無法復原上一步：${restored.error}`, 'error');
+                return;
+            }
+            const label = lastUndoBackup.label || '上一步';
+            state = restored.state;
+            swapMode = { active: false, firstSelection: null };
+            hasPlayedTimeUpChime = false;
+            clearUndoBackup();
+            saveState({ broadcast: true, snapshotReason: `復原上一步：${label}`, isMilestone: true, flushNow: true, force: true });
+            syncAllUI({ renderAllTabs: true });
+            switchTab(state.rounds.length > 0 ? 'pairings' : 'setup');
+            showToast(`已復原上一步（${label}）`, 'success');
+        }
+
+        async function waitForBrowserPersist() {
+            try { await pendingIdbCurrentWrite; } catch {}
+        }
+
+        function saveState(options = {}) {
+            if (isStandaloneProjector) return false;
+            const skipStaleCheck = typeof options === 'object' && options && options.ignoreStaleCheck;
+            if (!skipStaleCheck && !ensureTabCanWrite()) return false;
             const opts = typeof options === 'boolean'
                 ? { broadcast: options, snapshotReason: null, isMilestone: false, coalesce: false, flushNow: false, force: false }
                 : {
@@ -2639,7 +2806,8 @@ html.dark .dark\:hover\:text-white:hover { color: #ffffff; }
                     isMilestone: Boolean(options.isMilestone),
                     coalesce: Boolean(options.coalesce),
                     flushNow: Boolean(options.flushNow),
-                    force: Boolean(options.force)
+                    force: Boolean(options.force),
+                    ignoreStaleCheck: Boolean(options.ignoreStaleCheck)
                 };
 
             state.version = '1.06';
@@ -2657,10 +2825,12 @@ html.dark .dark\:hover\:text-white:hover { color: #ffffff; }
             const newChecksum = computeStateChecksum(state);
             // 跳過無實質變更的重複寫入（降低 SSD 與瀏覽器負擔）
             if (!opts.force && !opts.snapshotReason && newChecksum === lastSavedChecksum) {
-                return;
+                return true;
             }
 
-            state.meta.revision = (Number(state.meta.revision) || 0) + 1;
+            const storedRev = Number(peekPersistedMeta()?.revision) || 0;
+            const baseRev = Math.max(Number(state.meta.revision) || 0, storedRev, lastAppliedRevision > 0 ? lastAppliedRevision : 0);
+            state.meta.revision = baseRev + 1;
             state.meta.updatedAt = new Date().toISOString();
             state.meta.checksum = newChecksum;
             lastSavedChecksum = newChecksum;
@@ -2681,9 +2851,11 @@ html.dark .dark\:hover\:text-white:hover { color: #ffffff; }
                 }
             }
 
+            lastAppliedRevision = state.meta.revision;
+
             // Layer 1: IndexedDB 非同步寫入 + 快照冷卻合併
             const clonedForIdb = JSON.parse(serialized);
-            idbPut('current_state', { key: 'active', updatedAt: state.meta.updatedAt, state: clonedForIdb });
+            pendingIdbCurrentWrite = idbPut('current_state', { key: 'active', updatedAt: state.meta.updatedAt, state: clonedForIdb });
             if (opts.snapshotReason) {
                 const now = Date.now();
                 const shouldTakeSnapshot = opts.isMilestone || !opts.coalesce || (now - lastRegularSnapshotAt >= REGULAR_SNAPSHOT_COOLDOWN_MS);
@@ -2708,6 +2880,7 @@ html.dark .dark\:hover\:text-white:hover { color: #ffffff; }
 
             renderPersistenceStatus();
             if (opts.broadcast) broadcastSync();
+            return true;
         }
 
         function validateAndPickCandidate(rawCandidate, sourceLabel) {
@@ -2749,14 +2922,32 @@ html.dark .dark\:hover\:text-white:hover { color: #ffffff; }
 
             if (candidates.length > 0) {
                 candidates.sort((a, b) => {
+                    // 以最後寫入時間為準：重置／匯入後 revision 可能與舊存檔交錯，
+                    // 若其中一份瀏覽器存檔寫入失敗，較新的 updatedAt 才是真正最新資料。
+                    const timeA = Date.parse(a.state.meta.updatedAt) || 0;
+                    const timeB = Date.parse(b.state.meta.updatedAt) || 0;
+                    if (timeB !== timeA) return timeB - timeA;
                     const revDiff = (b.state.meta.revision || 0) - (a.state.meta.revision || 0);
                     if (revDiff !== 0) return revDiff;
-                    return String(b.state.meta.updatedAt).localeCompare(String(a.state.meta.updatedAt));
+                    return 0;
                 });
                 const winner = candidates[0];
                 state = winner.state;
                 lastSavedChecksum = state.meta.checksum;
                 lastAppliedRevision = state.meta.revision;
+                if (!isStandaloneProjector && winner.sourceLabel === 'IndexedDB') {
+                    try {
+                        const rawLs = localStorage.getItem(STORAGE_KEY);
+                        const lsMeta = rawLs ? JSON.parse(rawLs)?.meta : null;
+                        const lsTime = Date.parse(lsMeta?.updatedAt) || 0;
+                        const winTime = Date.parse(state.meta.updatedAt) || 0;
+                        const lsRev = Number(lsMeta?.revision) || 0;
+                        const winRev = Number(state.meta.revision) || 0;
+                        if (!lsMeta || winTime > lsTime || (winTime === lsTime && winRev > lsRev)) {
+                            localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+                        }
+                    } catch {}
+                }
                 if (sawCorruption && !isStandaloneProjector) {
                     persistenceState.hasAutoRecovered = true;
                     showToast(`🛡️ 偵測到部分資料異常，已自動從健康的 ${winner.sourceLabel} 救回賽事！`, 'warning', 6000);
@@ -2776,7 +2967,7 @@ html.dark .dark\:hover\:text-white:hover { color: #ffffff; }
                     lastAppliedRevision = state.meta.revision;
                     persistenceState.hasAutoRecovered = true;
                     if (!isStandaloneProjector) {
-                        saveState({ broadcast: false, snapshotReason: '啟動自動自癒回寫', isMilestone: true, flushNow: true, force: true });
+                        saveState({ broadcast: false, snapshotReason: '啟動自動自癒回寫', isMilestone: true, flushNow: true, force: true, ignoreStaleCheck: true });
                         showToast(`🛡️ 偵測到主儲存損毀，已自動從「${recovered.snap.reason}」快照救回！`, 'warning', 7000);
                     }
                 } else if (!isStandaloneProjector) {
@@ -2803,6 +2994,7 @@ html.dark .dark\:hover\:text-white:hover { color: #ffffff; }
                     }
                 }
             }
+            if (lastAppliedRevision < 0) lastAppliedRevision = 0;
             renderPersistenceStatus();
         }
 
@@ -2899,11 +3091,14 @@ html.dark .dark\:hover\:text-white:hover { color: #ffffff; }
                 '🕒 確認還原時光機快照',
                 `時間：${formatDateTimeShort(target.createdAt)}\n事件：${target.reason}\n進度：${res.state.players.length} 人 / 第 ${res.state.rounds.length} 輪\n\n（還原前會先將「目前狀態」自動存為里程碑快照！）`,
                 async () => {
+                    if (!ensureTabCanWrite()) return;
+                    captureUndoBackup(`還原快照前：${target.reason}`);
                     await idbAddSnapshot(deepClone(state), '還原時光機前自動備份', true);
                     state = res.state;
                     swapMode = { active: false, firstSelection: null };
                     hasPlayedTimeUpChime = false;
                     saveState({ broadcast: true, snapshotReason: `已還原至快照：${target.reason}`, isMilestone: true, flushNow: true, force: true });
+                    await waitForBrowserPersist();
                     syncAllUI({ renderAllTabs: true });
                     switchTab(state.rounds.length > 0 ? 'pairings' : 'setup');
                     showToast(`已成功還原至「${target.reason}」時點！`, 'success');
@@ -2946,6 +3141,23 @@ html.dark .dark\:hover\:text-white:hover { color: #ffffff; }
             state = res.state;
             lastSavedChecksum = state.meta.checksum;
             syncAllUI({ renderAllTabs: false });
+        }
+
+        function noteRemoteStateUpdate(revision, payload) {
+            if (isStandaloneProjector) {
+                if (payload) applyIncomingSyncPayload(payload);
+                else loadStateAsync().then(() => syncAllUI());
+                return;
+            }
+            const incomingRev = Number(revision) || Number(payload?.meta?.revision) || 0;
+            const incomingChecksum = payload?.meta?.checksum || '';
+            if (incomingRev > lastAppliedRevision) {
+                markTabStale();
+                return;
+            }
+            if (incomingRev === lastAppliedRevision && incomingChecksum && lastSavedChecksum && incomingChecksum !== lastSavedChecksum) {
+                markTabStale();
+            }
         }
 
         // ==================== 本輪賽事倒數計時器核心 ====================
@@ -3257,6 +3469,8 @@ html.dark .dark\:hover\:text-white:hover { color: #ffffff; }
                 '重置整場賽事',
                 '此操作將清空所有選手名單、對戰紀錄、決賽樹狀圖、倒數計時並解除鎖定。\n（重置前系統會自動於時光機拍一張里程碑快照供緊急挽回！）確定要重置嗎？',
                 async () => {
+                    if (!ensureTabCanWrite()) return;
+                    captureUndoBackup('重置整場賽事');
                     if (state.players.length > 0 || state.rounds.length > 0) {
                         await idbAddSnapshot(deepClone(state), '重置賽事之前自動備份', true);
                     }
@@ -3265,9 +3479,10 @@ html.dark .dark\:hover\:text-white:hover { color: #ffffff; }
                     hasPlayedTimeUpChime = false;
                     lastReminderToastRound = -1;
                     saveState({ broadcast: true, snapshotReason: '重置後初始空白狀態', isMilestone: false, flushNow: true, force: true });
+                    await waitForBrowserPersist();
                     syncAllUI({ renderAllTabs: true });
                     switchTab('setup');
-                    showToast('已重置整場賽事（舊資料已保存於「🕒 時光機」）', 'info', 4500);
+                    showToast('已重置整場賽事，可按「復原上一步」救回', 'info', 4500);
                 },
                 '確認重置'
             );
@@ -3326,6 +3541,8 @@ html.dark .dark\:hover\:text-white:hover { color: #ffffff; }
                         '📥 確認還原 JSON 賽事備份',
                         lines.join('\n'),
                         async () => {
+                            if (!ensureTabCanWrite()) return;
+                            captureUndoBackup(`匯入備份檔 ${file.name}`);
                             if (state.players.length > 0 || state.rounds.length > 0) {
                                 await idbAddSnapshot(deepClone(state), '匯入外部 JSON 覆蓋前自動備份', true);
                             }
@@ -3333,6 +3550,7 @@ html.dark .dark\:hover\:text-white:hover { color: #ffffff; }
                             swapMode = { active: false, firstSelection: null };
                             hasPlayedTimeUpChime = false;
                             saveState({ broadcast: true, snapshotReason: `匯入備份檔 ${file.name}`, isMilestone: true, flushNow: true, force: true });
+                            await waitForBrowserPersist();
                             syncAllUI({ renderAllTabs: true });
                             switchTab(state.rounds.length > 0 ? 'pairings' : 'setup');
                             showToast(`已成功還原賽事備份（${state.players.length} 人，第 ${state.rounds.length} 輪）！`, 'success');
@@ -3531,6 +3749,7 @@ html.dark .dark\:hover\:text-white:hover { color: #ffffff; }
 
         function handleAddPlayer(event) {
             event.preventDefault();
+            if (!ensureTabCanWrite()) return;
             if (!isSetupEditable()) { showToast('名單目前已鎖定，無法新增選手', 'warning'); return; }
             if (state.players.length >= MAX_PLAYERS) { showToast(`已達最大參賽人數上限（${MAX_PLAYERS} 人）`, 'error'); return; }
 
@@ -3666,21 +3885,34 @@ html.dark .dark\:hover\:text-white:hover { color: #ffffff; }
 
         function generate256TestPlayers() {
             if (!isSetupEditable()) { showToast('名單目前已鎖定，無法填入測試選手', 'warning'); return; }
-            const surnames = ['陳', '林', '黃', '張', '李', '王', '吳', '劉', '蔡', '楊', '許', '鄭', '謝', '郭', '洪', '曾', '邱', '廖', '賴', '周'];
-            const givenNames = ['冠宇', '承翰', '宇軒', '品妍', '怡君', '雅婷', '柏翰', '家豪', '宗翰', '宜蓁', '宥翔', '品希', '子晴', '彥廷', '詩涵', '俊傑', '佳穎', '建宏', '思妤', '哲瑋', '凱文', '沛珊', '育誠', '映彤'];
-            state.players = [];
-            for (let i = 1; i <= MAX_PLAYERS; i++) {
-                state.players.push({
-                    id: `P${String(i).padStart(3, '0')}`,
-                    name: `${surnames[Math.floor(Math.random() * surnames.length)]}${givenNames[Math.floor(Math.random() * givenNames.length)]}${String(i).padStart(3, '0')}`,
-                    seedPoints: Math.floor(Math.random() * 201),
-                    dropped: false,
-                    lateEntryRound: null
-                });
-            }
-            saveState({ snapshotReason: '產生 256 名測試選手', isMilestone: false });
-            syncAllUI();
-            showToast('已填入 256 名測試選手！', 'success');
+            const currentCount = state.players.length;
+            openConfirmModal(
+                '填入 256 名測試選手',
+                currentCount > 0
+                    ? `此操作會直接換掉目前的 ${currentCount} 位選手名單，且無法用一般方式復原。\n確定要填入 256 名測試選手嗎？（執行前會自動備份，完成後可按「復原上一步」）`
+                    : '確定要填入 256 名測試選手嗎？（僅供測試，執行前會自動備份，完成後可按「復原上一步」）',
+                async () => {
+                    if (!ensureTabCanWrite()) return;
+                    captureUndoBackup('填入 256 名測試選手');
+                    await idbAddSnapshot(deepClone(state), '填入 256 名測試選手前自動備份', true);
+                    const surnames = ['陳', '林', '黃', '張', '李', '王', '吳', '劉', '蔡', '楊', '許', '鄭', '謝', '郭', '洪', '曾', '邱', '廖', '賴', '周'];
+                    const givenNames = ['冠宇', '承翰', '宇軒', '品妍', '怡君', '雅婷', '柏翰', '家豪', '宗翰', '宜蓁', '宥翔', '品希', '子晴', '彥廷', '詩涵', '俊傑', '佳穎', '建宏', '思妤', '哲瑋', '凱文', '沛珊', '育誠', '映彤'];
+                    state.players = [];
+                    for (let i = 1; i <= MAX_PLAYERS; i++) {
+                        state.players.push({
+                            id: `P${String(i).padStart(3, '0')}`,
+                            name: `${surnames[Math.floor(Math.random() * surnames.length)]}${givenNames[Math.floor(Math.random() * givenNames.length)]}${String(i).padStart(3, '0')}`,
+                            seedPoints: Math.floor(Math.random() * 201),
+                            dropped: false,
+                            lateEntryRound: null
+                        });
+                    }
+                    saveState({ snapshotReason: '產生 256 名測試選手', isMilestone: true, flushNow: true });
+                    syncAllUI();
+                    showToast('已填入 256 名測試選手，可按「復原上一步」救回原名單', 'success', 4500);
+                },
+                '確認填入'
+            );
         }
 
         function toggleDropPlayer(playerId) {
@@ -3694,10 +3926,23 @@ html.dark .dark\:hover\:text-white:hover { color: #ffffff; }
 
         function deletePlayer(playerId) {
             if (!isSetupEditable()) { showToast('名單已鎖定，無法刪除選手', 'warning'); return; }
-            state.players = state.players.filter(x => x.id !== playerId);
-            saveState();
-            syncAllUI();
-            showToast('已移除該名選手', 'info');
+            const target = state.players.find(x => x.id === playerId);
+            if (!target) return;
+            openConfirmModal(
+                '移除選手',
+                `確定要移除「${target.name}」（${target.id}）嗎？\n移除前會自動備份，完成後可按「復原上一步」救回。`,
+                async () => {
+                    if (!ensureTabCanWrite()) return;
+                    if (!isSetupEditable()) { showToast('名單已鎖定，無法刪除選手', 'warning'); return; }
+                    captureUndoBackup(`移除選手 ${target.name}`);
+                    await idbAddSnapshot(deepClone(state), `移除選手 ${target.name} 前自動備份`, true);
+                    state.players = state.players.filter(x => x.id !== playerId);
+                    saveState({ snapshotReason: `移除選手 ${target.name}`, isMilestone: false });
+                    syncAllUI();
+                    showToast(`已移除選手：${target.name}，可按「復原上一步」救回`, 'info', 4200);
+                },
+                '確認移除'
+            );
         }
 
         function renderPlayerList() {
@@ -3938,6 +4183,7 @@ html.dark .dark\:hover\:text-white:hover { color: #ffffff; }
         }
 
         function generateNextRound() {
+            if (!ensureTabCanWrite()) return;
             const activePlayers = state.players.filter(p => !p.dropped);
             if (activePlayers.length < 2) { showToast('活躍參賽選手不足 2 人，無法產生對戰表', 'error'); return; }
             if (state.rounds.length >= state.settings.totalRounds) {
@@ -4069,6 +4315,7 @@ html.dark .dark\:hover\:text-white:hover { color: #ffffff; }
         // ==================== 賽果結算、快速鍵盤登錄與安全模擬 ====================
 
         function applyMatchResultCore(round, matchIdx, result, g1, g2) {
+            if (!ensureTabCanWrite()) return;
             const m = round.matches[matchIdx];
             if (!m || m.result === 'bye') return;
 
@@ -5111,15 +5358,17 @@ html.dark .dark\:hover\:text-white:hover { color: #ffffff; }
         if (syncChannel) {
             syncChannel.onmessage = (event) => {
                 if (event.data && event.data.type === 'STATE_UPDATED') {
-                    if (event.data.payload) applyIncomingSyncPayload(event.data.payload);
-                    else if (isStandaloneProjector) loadStateAsync().then(() => syncAllUI());
+                    noteRemoteStateUpdate(event.data.revision, event.data.payload);
                 }
             };
         }
 
         window.addEventListener('storage', (e) => {
             if (e.key === STORAGE_KEY && e.newValue) {
-                try { applyIncomingSyncPayload(JSON.parse(e.newValue)); } catch {}
+                try {
+                    const parsed = JSON.parse(e.newValue);
+                    noteRemoteStateUpdate(parsed?.meta?.revision, parsed);
+                } catch {}
             }
         });
 
@@ -5164,6 +5413,7 @@ html.dark .dark\:hover\:text-white:hover { color: #ffffff; }
             initTheme();
             initEventDelegation();
             await loadStateAsync();
+            loadUndoBackupFromSession();
             startTimerLoop();
 
             const headerEl = document.getElementById('appHeader');
@@ -5172,7 +5422,7 @@ html.dark .dark\:hover\:text-white:hover { color: #ffffff; }
             }
 
             if (isStandaloneProjector) {
-                ['appHeader', 'appNav', 'appMain'].forEach(id => document.getElementById(id)?.classList.add('hidden'));
+                ['appHeader', 'appNav', 'appMain', 'staleTabBanner', 'undoStepBar'].forEach(id => document.getElementById(id)?.classList.add('hidden'));
                 document.getElementById('projSyncBadge')?.classList.remove('hidden');
                 document.getElementById('btnProjPopout')?.classList.add('hidden');
                 const closeBtn = document.getElementById('btnProjClose');
